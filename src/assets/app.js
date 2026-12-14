@@ -95,7 +95,7 @@ if (contactForm) {
     event.preventDefault();
     const status = contactForm.querySelector("[data-form-status]");
     if (status) {
-      status.textContent = "L'envoi est volontairement désactivé : la clé du service de formulaire n'est pas encore renseignée.";
+      status.textContent = "L'envoi est volontairement désactivé : ce formulaire n'est pas branché sur cette version du site, rien n'est parti.";
       status.focus();
     }
   });
@@ -119,7 +119,7 @@ if (ficheForm) {
     const endpoint = ficheForm.dataset.endpoint;
 
     if (!endpoint) {
-      showStatus("L'envoi est volontairement désactivé : le service d'envoi n'est pas encore branché.");
+      showStatus("L'envoi est volontairement désactivé : ce formulaire n'est pas branché sur cette version du site, rien n'est parti.");
       return;
     }
 

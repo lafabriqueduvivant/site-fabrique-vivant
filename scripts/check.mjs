@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { pages } from "../src/pages.mjs";
+import { site } from "../src/config.mjs";
 
 const scriptPath = fileURLToPath(import.meta.url);
 const root = resolve(dirname(scriptPath), "..");
@@ -22,8 +23,18 @@ function cleanInternalHref(href) {
   return href.split("#")[0].split("?")[0] || "/";
 }
 
+// Adresses et clé des services qui reçoivent les formulaires (demandes, Fiche de départ).
+function collectionTargets() {
+  const targets = [site.formAccessKey];
+  for (const address of [site.formEndpoint, site.ficheFormAction]) {
+    if (address) targets.push(address, new URL(address).origin);
+  }
+  return targets.filter(Boolean);
+}
+
 export async function runChecks({ production = false } = {}) {
   const errors = [];
+  const targets = collectionTargets();
 
   for (const page of pages) {
     const file = outputFileFor(page.path);
@@ -70,8 +81,21 @@ export async function runChecks({ production = false } = {}) {
       if (html.includes('content="noindex, nofollow"') && !page.noindex) {
         errors.push(`${page.path} : page publique marquée noindex.`);
       }
-    } else if (!html.includes('content="noindex, nofollow"')) {
-      errors.push(`${page.path} : aperçu local indexable par erreur.`);
+      if (site.formEndpoint && site.formAccessKey && html.includes("data-contact-form")
+          && !(html.includes(`action="${site.formEndpoint}"`) && html.includes(`value="${site.formAccessKey}"`))) {
+        errors.push(`${page.path} : formulaire de demande non branché dans la version publiable.`);
+      }
+      if (site.ficheFormAction && html.includes("data-fiche-form") && !html.includes(`data-endpoint="${site.ficheFormAction}"`)) {
+        errors.push(`${page.path} : formulaire de la Fiche de départ non branché dans la version publiable.`);
+      }
+    } else {
+      if (!html.includes('content="noindex, nofollow"')) {
+        errors.push(`${page.path} : aperçu local indexable par erreur.`);
+      }
+      // Un essai dans l'aperçu ne doit jamais envoyer une vraie demande ni une vraie inscription.
+      if (targets.some((target) => html.includes(target))) {
+        errors.push(`${page.path} : adresse ou clé d'un service de collecte présente dans l'aperçu local.`);
+      }
     }
   }
 

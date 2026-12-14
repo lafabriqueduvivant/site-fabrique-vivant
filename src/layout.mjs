@@ -228,7 +228,23 @@ function svgSprite() {
 // 3. La vignette de partage est en JPEG 1200x630 et non en WebP comme le reste
 //    du site : plusieurs plateformes ne lisent pas le WebP et afficheraient le
 //    lien sans image.
-export function renderLayout(page, body, { production = false } = {}) {
+// Aperçu local : aucun formulaire ne doit atteindre un vrai service de collecte,
+// pour qu'un essai n'envoie ni demande ni inscription réelle. Les formulaires
+// visent la page elle-même et passent en mode désactivé (data-preview), la clé
+// et l'adresse de la Fiche de départ sont vidées, et la politique de sécurité
+// n'autorise aucun envoi hors du site local.
+function withoutCollection(body, page) {
+  let html = body;
+  if (site.formEndpoint) html = html.replaceAll(`action="${site.formEndpoint}"`, `action="${page.path}"`);
+  if (site.formAccessKey) html = html.replaceAll(`value="${site.formAccessKey}"`, 'value=""');
+  if (site.ficheFormAction) html = html.replaceAll(`data-endpoint="${site.ficheFormAction}"`, 'data-endpoint=""');
+  return html.replaceAll('data-preview="false"', 'data-preview="true"');
+}
+
+export function renderLayout(page, pageBody, { production = false } = {}) {
+  const body = production ? pageBody : withoutCollection(pageBody, page);
+  const connectTarget = production && site.ficheFormAction ? new URL(site.ficheFormAction).origin : "";
+  const formTarget = production && site.formEndpoint ? new URL(site.formEndpoint).origin : "";
   const canonical = `${site.domain}${page.path}`;
   const schemas = [breadcrumbSchema(page), articleSchema(page), faqSchema(page)];
   if (page.path === "/" || page.path === "/zone-intervention/") schemas.push(businessSchema());
@@ -242,7 +258,7 @@ export function renderLayout(page, body, { production = false } = {}) {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' ${site.ficheFormAction ? new URL(site.ficheFormAction).origin : ""}; form-action 'self' ${site.formEndpoint ? new URL(site.formEndpoint).origin : ""}; base-uri 'self'; object-src 'none'; frame-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' ${connectTarget}; form-action 'self' ${formTarget}; base-uri 'self'; object-src 'none'; frame-src 'none'">
   <meta name="theme-color" content="#FAF6EF">
   <meta name="robots" content="${robots}">
   <title>${page.title}</title>
